@@ -5,6 +5,7 @@
 - Target: Obsidian Community Plugin (TypeScript → bundled JavaScript).
 - Entry point: `src/main.ts` compiled to `main.js` and loaded by Obsidian.
 - Required release artifacts: `main.js`, `manifest.json`, and optional `styles.css`.
+- **Architecture & design decisions**: see `docs/architecture.md` for the peer-to-peer note sharing design (transport, data model, identity/security, sharing lifecycle). Read it before proposing or implementing any OpenSpec change for this plugin.
 
 ## Environment & tooling
 
