@@ -1,4 +1,5 @@
 import { App, Modal, Notice } from 'obsidian';
+import type { TurnConfigRecord } from '../connectivity/turn-config';
 import type { SidecarStore } from '../sidecar/sidecar-store';
 import { PairingService, type PairingStatus } from './pairing-service';
 
@@ -13,6 +14,7 @@ export class PairingModal extends Modal {
 		private readonly sidecar: SidecarStore,
 		private readonly localUserId: string | null,
 		private readonly getDisplayName: () => string,
+		private readonly getTurnConfig: () => TurnConfigRecord | null,
 		private readonly onPaired?: () => void,
 	) {
 		super(app);
@@ -37,6 +39,7 @@ export class PairingModal extends Modal {
 			sidecar: this.sidecar,
 			localUserId: this.localUserId,
 			getDisplayName: this.getDisplayName,
+			getTurnConfig: this.getTurnConfig,
 			onStatus: (status) => {
 				if (!this.closed) {
 					this.renderStatus(status);

@@ -1,10 +1,12 @@
 import type * as Y from 'yjs';
+import type { TurnConfigRecord } from '../connectivity/turn-config';
 import type { SidecarStore } from '../sidecar/sidecar-store';
 import type { PairedDeviceRecord } from '../types';
 import { SyncRoomSession, type RemoteOrigin } from './room-session';
 
 export interface RoomManagerDeps {
 	sidecar: SidecarStore;
+	getTurnConfig: () => TurnConfigRecord | null;
 	getDoc: (shareId: string) => Y.Doc | undefined;
 	getSharePath: (shareId: string) => string | undefined;
 	isTrustedForShare: (shareId: string, userId: string) => boolean;
@@ -29,6 +31,7 @@ export interface RoomManagerDeps {
  */
 export class RoomManager {
 	private readonly sessions = new Map<string, SyncRoomSession>();
+	private restarting = false;
 
 	constructor(private readonly deps: RoomManagerDeps) {}
 
@@ -105,6 +108,25 @@ export class RoomManager {
 		}
 	}
 
+	/**
+	 * Closes all joined paired-device rooms and rejoins them with the current
+	 * room options (used after the TURN configuration changes).
+	 */
+	async restartSessions(): Promise<void> {
+		if (this.restarting) {
+			return;
+		}
+		this.restarting = true;
+		try {
+			const sessions = Array.from(this.sessions.values());
+			this.sessions.clear();
+			await Promise.all(sessions.map((session) => session.close()));
+			this.reconcile();
+		} finally {
+			this.restarting = false;
+		}
+	}
+
 	async shutdown(): Promise<void> {
 		const sessions = Array.from(this.sessions.values());
 		this.sessions.clear();
@@ -114,6 +136,7 @@ export class RoomManager {
 	private createSession(device: PairedDeviceRecord): SyncRoomSession {
 		return new SyncRoomSession({
 			device,
+			getTurnConfig: this.deps.getTurnConfig,
 			getDoc: this.deps.getDoc,
 			getSharePath: this.deps.getSharePath,
 			isTrustedForShare: this.deps.isTrustedForShare,

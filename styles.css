@@ -58,3 +58,37 @@
 	align-items: center;
 	gap: 0.5rem;
 }
+
+.note-share-ptp-turn-urls {
+	width: 100%;
+	min-height: 4.5rem;
+}
+
+.note-share-ptp-turn-status {
+	color: var(--text-muted);
+}
+
+.note-share-ptp-turn-errors {
+	color: var(--text-error);
+	margin: 0.5rem 0;
+}
+
+.note-share-ptp-turn-errors:empty {
+	display: none;
+}
+
+.note-share-ptp-turn-test-result {
+	margin: 0.5rem 0;
+}
+
+.note-share-ptp-turn-test-result:empty {
+	display: none;
+}
+
+.note-share-ptp-turn-test-result.is-success {
+	color: var(--text-success);
+}
+
+.note-share-ptp-turn-test-result.is-error {
+	color: var(--text-error);
+}

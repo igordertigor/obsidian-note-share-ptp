@@ -4,6 +4,8 @@ import {
 	PAIRING_INITIATOR_TTL_MS,
 	PAIRING_JOINER_TTL_MS,
 } from '../constants';
+import type { TurnConfigRecord } from '../connectivity/turn-config';
+import { withTurnConfig } from '../connectivity/room-options';
 import type { SidecarStore } from '../sidecar/sidecar-store';
 import type {
 	PairingHello,
@@ -34,6 +36,7 @@ export interface PairingServiceDeps {
 	sidecar: SidecarStore;
 	localUserId: string | null;
 	getDisplayName: () => string;
+	getTurnConfig: () => TurnConfigRecord | null;
 	onStatus: (status: PairingStatus) => void;
 	onPaired?: (record: PairedDeviceRecord) => void;
 }
@@ -187,13 +190,14 @@ export class PairingService {
 
 		let room: TrysteroRoom;
 		try {
+			const roomConfig = {
+				appId: APP_ID,
+				identity: 'local' as const,
+				password: `pairing-room-password:${code}`,
+				maxUsers: 2,
+			};
 			room = joinRoom(
-				{
-					appId: APP_ID,
-					identity: 'local',
-					password: `pairing-room-password:${code}`,
-					maxUsers: 2,
-				},
+				withTurnConfig(roomConfig, this.deps.getTurnConfig()),
 				`pairing:${code}`,
 			);
 		} catch (error) {
