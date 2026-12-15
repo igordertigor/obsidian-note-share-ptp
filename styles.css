@@ -1,8 +1,60 @@
-/*
+.note-share-ptp-pairing-section {
+	margin-top: 1rem;
+}
 
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
+.note-share-ptp-pairing-input {
+	width: 100%;
+	margin: 0.5rem 0;
+}
 
-If your plugin does not need CSS, delete this file.
+.note-share-ptp-pairing-code {
+	font-family: var(--font-monospace);
+	font-size: 1.4em;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	padding: 0.75rem;
+	margin: 0.75rem 0;
+	text-align: center;
+	background: var(--background-secondary);
+	border-radius: var(--radius-m);
+	user-select: all;
+}
 
-*/
+.note-share-ptp-pairing-expiry {
+	color: var(--text-muted);
+}
+
+.note-share-ptp-modal-actions {
+	display: flex;
+	gap: 0.5rem;
+	margin-top: 1rem;
+	justify-content: flex-end;
+}
+
+.note-share-ptp-field-label {
+	display: block;
+	margin-top: 0.5rem;
+	color: var(--text-muted);
+}
+
+.note-share-ptp-device-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0.75rem 0;
+}
+
+.note-share-ptp-device-identity {
+	width: 100%;
+	font-family: var(--font-monospace);
+	font-size: 0.85em;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.note-share-ptp-checkbox-label {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}

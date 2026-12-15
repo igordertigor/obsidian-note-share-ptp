@@ -194,6 +194,29 @@ than the diff-on-save debounce) and are flushed immediately on plugin
 could be lost to an unexpected shutdown without writing to disk on every
 keystroke-triggered save.
 
+
+### 8. Share announcements ride the paired-device room
+
+Implementing Decision 3 surfaced one missing piece: a paired device that has no
+shared note yet also needs to learn that a note was shared with it, and where
+that note lives in its own vault. The per-device room is therefore kept joined
+for every paired device (not only while a note is shared with it), and each
+room always carries a small `share-control` action. Whenever a note is shared
+with a device — or when that device connects later — the sharer sends a
+`{shareId, path}` descriptor over that control action, followed by the usual
+`sync:<shareId>` state-vector handshake. The recipient verifies the sender
+against its pinned userId, creates the sidecar share entry and `Y.Doc` (empty,
+so the sender's state is merged rather than duplicated), and creates/updates
+the local file on the first accepted remote merge. Duplicate descriptors for an
+already-known `shareId`/path add the sender as a peer, letting a note spread
+across a mesh when both sides pair the new peer.
+
+Accepted remote-origin updates are forwarded to the note's other connected
+peers, excluding the connection they arrived on (per Decision 6's origin
+tagging), so a device sharing a note with two peers relays between them while
+staying loop-free: Yjs updates are idempotent, so a duplicate application
+produces no further `update` event to forward.
+
 ## Risks / Trade-offs
 
 - **[Risk]** A short, human-typable pairing code is brute-forceable in
