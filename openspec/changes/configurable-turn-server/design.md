@@ -27,8 +27,7 @@ service.
 **Non-Goals:**
 - Bundling a default TURN provider, credentials, or maintainer-hosted relay.
 - Selling, licensing, or provisioning TURN service/accounts.
-- Force-relay mode (`iceTransportPolicy: 'relay'`) or an in-plugin TURN
-  reachability test.
+- Force-relay mode (`iceTransportPolicy: 'relay'`).
 - Multiple independent TURN server entries with different credentials; one
   URL list + one optional credential pair covers a provider's UDP/TCP/TLS
   endpoints.
@@ -109,19 +108,34 @@ Extend the plugin settings tab with a "TURN relay (optional)" section:
 - URL text area/input, username, masked credential;
 - a status line showing whether TURN is currently configured (e.g. URL count)
   and any validation error;
-- **Save TURN settings** and **Clear** actions.
+- **Save TURN settings**, **Clear**, and **Test TURN settings** actions.
+- a test result line reporting whether the current form values yielded a relay
+  candidate or which ICE failure occurred (never including credentials).
 Copy explains that TURN is a fallback for restrictive networks such as
 cellular, that the user supplies their own server/provider (no default is
 bundled), and that the relay sees connection metadata but note contents remain
 end-to-end encrypted.
+
+### 6. Explicit TURN test action uses a temporary WebRTC probe
+
+The settings tab offers **Test TURN settings**, which validates the current
+form values, creates a temporary `RTCPeerConnection` with the parsed
+configuration, creates a data channel/offer to start ICE gathering, and waits
+for a `relay` candidate or ICE gathering completion/timeout (10 seconds). It
+reports success with the relay transport or failure with candidate error
+details (URL, code, text) and closes the probe connection. It does not persist
+settings, does not force relay for normal rooms, and never includes credentials
+in UI feedback or logs.
 
 ## Risks / Trade-offs
 
 - **[Risk]** Syntax validation cannot prove the TURN server is reachable, has
   valid credentials, or supports the configured transports. → **Mitigation**:
   document provider URL examples (`turn:...?transport=udp`, `turn:...?transport=tcp`,
-  `turns:...:5349?transport=tcp`), keep the existing direct path enabled, and
-  leave active ICE error logs visible for debugging.
+  `turns:...:5349?transport=tcp`), provide an explicit **Test TURN settings**
+  action that allocates a temporary WebRTC relay candidate and surfaces concise
+  ICE errors without logging credentials, keep the existing direct path enabled,
+  and leave active ICE error logs visible for debugging.
 - **[Risk]** Credentials are stored in plaintext in app-local storage on the
   device. → **Mitigation**: keep them out of vault files/sync, never log them,
   mask the UI input, and document using limited/short-lived provider credentials.

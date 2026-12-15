@@ -100,3 +100,24 @@ user-supplied, and a metadata-visible relay fallback.
   networks such as cellular, that users must supply their own server/provider
   because none is bundled, and that note content remains end-to-end encrypted
   while the relay sees connection metadata
+
+### Requirement: TURN configuration connectivity test
+The system SHALL let a user probe the current TURN settings for a relay
+candidate without saving settings or exposing credentials.
+
+#### Scenario: Testing valid TURN credentials
+- **WHEN** a user selects **Test TURN settings** with valid TURN URLs and credentials
+- **THEN** the plugin gathers a temporary WebRTC relay candidate and reports
+  success including the relay transport without saving or logging the
+  credential
+
+#### Scenario: Testing unreachable or rejected TURN settings
+- **WHEN** the probe gathers no relay candidate or receives an ICE error
+- **THEN** the plugin reports an actionable failure (including ICE error details
+  when available) without changing the saved TURN configuration or exposing the
+  credential
+
+#### Scenario: Testing invalid form input
+- **WHEN** a user selects **Test TURN settings** with malformed URLs or partial credentials
+- **THEN** the plugin shows the same field-level validation errors as save and
+  does not start a network probe

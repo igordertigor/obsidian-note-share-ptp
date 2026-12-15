@@ -13,6 +13,46 @@ This sample plugin demonstrates some of the basic functionality the plugin API c
 - Registers a global click event and outputs a Notice on click.
 - Registers a global interval which logs 'setInterval' to the console.
 
+## TURN relay (optional)
+
+Direct P2P/STUN connections work on many networks, but symmetric NAT and
+carrier-grade NAT (for example cellular data) can block them. Each device can
+optionally configure its own TURN server as an ICE relay fallback for pairing
+and note-sync rooms. Direct P2P candidates stay enabled and are preferred;
+TURN is only used when a direct path fails.
+
+- **No bundled relay**: this plugin does not provide, host, or sell a TURN
+  service. Supply your own server/provider (for example a self-hosted
+  coturn/eturnal server or a hosted TURN service).
+- **Configure in Obsidian**: open **Settings → Note Share ptp → TURN relay
+  (optional)**, enter one or more `turn:` / `turns:` URLs, optional
+  username/credential, then select **Save TURN settings**. Example endpoints:
+  `turn:turn.example.com:3478?transport=udp`,
+  `turn:turn.example.com:3478?transport=tcp`,
+  `turns:turn.example.com:5349?transport=tcp`. Multiple URLs may be separated
+  by newlines, commas, or spaces.
+- **Test it**: select **Test TURN settings** to try the current form values
+  without saving. The plugin allocates a temporary WebRTC relay candidate and
+  reports success or the ICE error that prevented a relay candidate; credentials
+  are never shown or logged.
+- **Credentials**: enter a username and credential together, or leave both
+  blank for an explicitly configured no-auth server. Partial credentials are
+  rejected. Credentials are stored only in this device's app-local storage —
+  never in notes, frontmatter, `data.json`, sidecar/CRDT files, or logs — and
+  the credential field is masked in settings. Prefer limited or short-lived
+  provider credentials.
+- **Privacy**: a TURN relay sees connection metadata (such as IP addresses and
+  traffic patterns), but note content remains end-to-end encrypted between
+  paired devices. Avoid public or anonymous relays for sensitive notes.
+- **Reconnect behavior**: saving or clearing valid TURN settings recreates
+  active paired-device room sessions so the new ICE configuration takes effect
+  without restarting Obsidian; this briefly reconnects peers and resyncs via
+  the existing state-vector handshake.
+- **Provider tips**: if both peers need a relay, using the same TURN
+  server/provider on both sides is most reliable. TURN relay bandwidth counts
+  against your provider quota. Syntax validation cannot confirm that the server
+  is reachable or that credentials/transports work.
+
 ## First time developing plugins?
 
 Quick starting guide for new plugin devs:

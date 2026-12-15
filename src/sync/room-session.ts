@@ -1,6 +1,8 @@
 import { joinRoom } from 'trystero';
 import * as Y from 'yjs';
 import { APP_ID, SHARE_CONTROL_NAMESPACE } from '../constants';
+import { withTurnConfig } from '../connectivity/room-options';
+import type { TurnConfigRecord } from '../connectivity/turn-config';
 import type { PairedDeviceRecord, ShareDescriptorMessage } from '../types';
 import { decodeSyncEnvelope, encodeSyncEnvelope } from './sync-envelope';
 
@@ -40,6 +42,7 @@ export interface RemoteOrigin {
 
 export interface RoomSessionDeps {
 	device: PairedDeviceRecord;
+	getTurnConfig: () => TurnConfigRecord | null;
 	getDoc: (shareId: string) => Y.Doc | undefined;
 	getSharePath: (shareId: string) => string | undefined;
 	isTrustedForShare: (shareId: string, userId: string) => boolean;
@@ -72,12 +75,13 @@ export class SyncRoomSession {
 
 	constructor(private readonly deps: RoomSessionDeps) {
 		const { device } = deps;
+		const baseConfig = {
+			appId: APP_ID,
+			identity: 'local' as const,
+			password: device.pairRoomPassword,
+		};
 		this.room = joinRoom(
-			{
-				appId: APP_ID,
-				identity: 'local',
-				password: device.pairRoomPassword,
-			},
+			withTurnConfig(baseConfig, deps.getTurnConfig()),
 			device.pairRoomId,
 		);
 		this.controlAction = this.room.makeAction<ShareDescriptorMessage>(

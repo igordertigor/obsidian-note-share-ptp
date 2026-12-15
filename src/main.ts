@@ -1,4 +1,11 @@
 import { Notice, Plugin, normalizePath, type TFile } from 'obsidian';
+import {
+	parseTurnConfigInput,
+	type TurnConfigInput,
+	type TurnConfigParseResult,
+	type TurnConfigRecord,
+} from './connectivity/turn-config';
+import { TurnSettingsStore } from './connectivity/turn-settings-store';
 import { resolveLocalUserId } from './identity/device-identity';
 import { PairedDevicesModal } from './pairing/paired-devices-modal';
 import { PairingModal } from './pairing/pairing-modal';
@@ -26,6 +33,8 @@ export default class NoteSharePlugin extends Plugin {
 	private sidecar!: SidecarStore;
 	private syncEngine: SyncEngine | null = null;
 	private localUserId: string | null = null;
+	private turnStore!: TurnSettingsStore;
+	private turnConfig: TurnConfigRecord | null = null;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -38,6 +47,7 @@ export default class NoteSharePlugin extends Plugin {
 			onShareReceived: (path) => {
 				new Notice(`A note was shared with you: ${path}`);
 			},
+			getTurnConfig: () => this.turnConfig,
 		});
 
 		await this.resolveIdentity();
@@ -72,6 +82,7 @@ export default class NoteSharePlugin extends Plugin {
 					this.sidecar,
 					this.localUserId,
 					() => this.settings.deviceName,
+					() => this.turnConfig,
 					() => this.syncEngine?.refreshRooms(),
 				).open();
 			},
@@ -111,6 +122,54 @@ export default class NoteSharePlugin extends Plugin {
 				console.error('[note-share-ptp] shutdown failed', error);
 			});
 		}
+	}
+
+	/** Current per-device TURN configuration, or null when disabled. */
+	getTurnConfig(): TurnConfigRecord | null {
+		return this.turnConfig;
+	}
+
+	/**
+	 * Validates, persists, and applies TURN settings locally. On validation
+	 * failure the previously active configuration remains active.
+	 */
+	async saveTurnSettings(
+		input: TurnConfigInput,
+	): Promise<TurnConfigParseResult> {
+		const result = parseTurnConfigInput(input);
+		if (!result.ok) {
+			return result;
+		}
+		try {
+			this.turnStore.save(result.config);
+		} catch {
+			console.error('[note-share-ptp] saving TURN settings failed');
+			return {
+				ok: false,
+				errors: { general: 'Could not save TURN settings on this device.' },
+			};
+		}
+		this.turnConfig = result.config;
+		await this.reconnectRoomsForTurnChange();
+		const count = result.config.urls.length;
+		new Notice(
+			`TURN settings saved (${count} server URL${count === 1 ? '' : 's'}). Active rooms are reconnecting.`,
+		);
+		return result;
+	}
+
+	/** Removes saved TURN settings and reverts rooms to direct/STUN only. */
+	async clearTurnSettings(): Promise<void> {
+		try {
+			this.turnStore.clear();
+		} catch {
+			console.error('[note-share-ptp] clearing TURN settings failed');
+			new Notice('Could not clear TURN settings.');
+			return;
+		}
+		this.turnConfig = null;
+		await this.reconnectRoomsForTurnChange();
+		new Notice('TURN settings cleared. Active rooms are reconnecting.');
 	}
 
 	async setDeviceDisplayName(name: string): Promise<void> {
@@ -163,6 +222,16 @@ export default class NoteSharePlugin extends Plugin {
 		}
 	}
 
+	private async reconnectRoomsForTurnChange(): Promise<void> {
+		try {
+			await this.syncEngine?.restartRooms();
+		} catch {
+			console.error(
+				'[note-share-ptp] restarting rooms after TURN change failed',
+			);
+		}
+	}
+
 	private async loadSettings(): Promise<void> {
 		const raw = (await this.loadData()) as PersistedPluginData | null;
 		this.settings = Object.assign(
@@ -173,6 +242,8 @@ export default class NoteSharePlugin extends Plugin {
 		this.sidecar = new SidecarStore(async (index) => {
 			await this.saveData({ settings: this.settings, sidecar: index });
 		}, raw?.sidecar);
+		this.turnStore = new TurnSettingsStore(this.app);
+		this.turnConfig = this.turnStore.load();
 	}
 
 	private async saveSettings(): Promise<void> {

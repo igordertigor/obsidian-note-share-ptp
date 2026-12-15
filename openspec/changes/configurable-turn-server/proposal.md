@@ -17,6 +17,9 @@ service.
   whenever direct connectivity fails. Direct P2P remains preferred by ICE.
 - Validate user-entered TURN configuration and surface actionable feedback for
   malformed/incomplete entries without breaking existing connectivity settings.
+- Provide an explicit **Test TURN settings** action that probes the current form
+  values for a WebRTC relay candidate and reports success or actionable ICE
+  failure details without saving or logging credentials.
 - Keep TURN credentials local to the device and out of note content/frontmatter
   and peer signaling; never log the credential.
 - Document in settings/README that TURN is optional, that users supply their

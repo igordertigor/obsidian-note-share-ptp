@@ -5,6 +5,7 @@ import {
 	MODIFY_DEBOUNCE_MS,
 	WRITE_BACK_GUARD_TTL_MS,
 } from '../constants';
+import type { TurnConfigRecord } from '../connectivity/turn-config';
 import type { SidecarStore } from '../sidecar/sidecar-store';
 import type { SnapshotStore } from '../sidecar/snapshot-store';
 import type { SharedNoteRecord } from '../types';
@@ -14,6 +15,7 @@ import type { RemoteOrigin } from './room-session';
 
 export interface SyncEngineOptions {
 	onShareReceived?: (path: string, peerUserId: string) => void;
+	getTurnConfig?: () => TurnConfigRecord | null;
 }
 
 interface NoteRuntime {
@@ -44,6 +46,7 @@ export class SyncEngine {
 	) {
 		this.rooms = new RoomManager({
 			sidecar,
+			getTurnConfig: () => options.getTurnConfig?.() ?? null,
 			getDoc: (shareId) => this.runtimes.get(shareId)?.doc,
 			getSharePath: (shareId) => this.sidecar.getShare(shareId)?.path,
 			isTrustedForShare: (shareId, userId) =>
@@ -62,6 +65,16 @@ export class SyncEngine {
 	refreshRooms(): void {
 		if (!this.disposed) {
 			this.rooms.reconcile();
+		}
+	}
+
+	/**
+	 * Recreates active paired-device room sessions so updated TURN settings take
+	 * effect without restarting the plugin. Note/sidecar state is untouched.
+	 */
+	async restartRooms(): Promise<void> {
+		if (!this.disposed) {
+			await this.rooms.restartSessions();
 		}
 	}
 
