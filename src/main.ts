@@ -1,134 +1,184 @@
-import {
-	Editor,
-	MarkdownView,
-	MarkdownFileInfo,
-	Modal,
-	Notice,
-	Plugin,
-} from 'obsidian';
+import { Notice, Plugin, normalizePath, type TFile } from 'obsidian';
+import { resolveLocalUserId } from './identity/device-identity';
+import { PairedDevicesModal } from './pairing/paired-devices-modal';
+import { PairingModal } from './pairing/pairing-modal';
 import {
 	DEFAULT_SETTINGS,
-	MyPluginSettings,
-	SampleSettingTab,
+	NoteShareSettingTab,
+	type NoteShareSettings,
 } from './settings';
+import { SidecarStore } from './sidecar/sidecar-store';
+import { SnapshotStore } from './sidecar/snapshot-store';
+import { ShareNoteModal } from './sync/share-note-modal';
+import { SyncEngine } from './sync/sync-engine';
 
-// Remember to rename these classes and interfaces!
+interface PersistedPluginData {
+	settings?: Partial<NoteShareSettings>;
+	sidecar?: unknown;
+}
 
 /**
- * The plugin's entry point. Obsidian creates one instance of this class
- * when the plugin is enabled and calls {@link MyPlugin.onload}.
+ * Peer-to-peer note sharing plugin entry point: lifecycle wiring, commands,
+ * and settings. Feature logic lives in the pairing/sync/sidecar modules.
  */
-export default class MyPlugin extends Plugin {
-	/** The current settings, loaded in {@link MyPlugin.onload}. */
-	settings!: MyPluginSettings;
+export default class NoteSharePlugin extends Plugin {
+	settings!: NoteShareSettings;
+	private sidecar!: SidecarStore;
+	private syncEngine: SyncEngine | null = null;
+	private localUserId: string | null = null;
 
-	/**
-	 * Called when the plugin is enabled. Register commands, views and
-	 * event handlers here, so Obsidian can remove them when the plugin
-	 * is disabled.
-	 */
-	async onload() {
+	async onload(): Promise<void> {
 		await this.loadSettings();
 
-		// This creates an icon in the left ribbon.
-		this.addRibbonIcon('dice', 'Sample', (_evt: MouseEvent) => {
-			// Called when the user clicks the icon.
-			new Notice('This is a notice!');
-		});
-
-		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
-		const statusBarItemEl = this.addStatusBarItem();
-		statusBarItemEl.setText('Status bar text');
-
-		// This adds a simple command that can be triggered anywhere
-		this.addCommand({
-			id: 'open-modal-simple',
-			name: 'Open modal (simple)',
-			callback: () => {
-				new SampleModal(this.app).open();
-			},
-		});
-		// This adds an editor command that can perform some operation on the current editor instance
-		this.addCommand({
-			id: 'replace-selected',
-			name: 'Replace selected content',
-			editorCallback: (
-				editor: Editor,
-				_ctx: MarkdownView | MarkdownFileInfo,
-			) => {
-				editor.replaceSelection('Sample editor command');
-			},
-		});
-		// This adds a complex command that can check whether the current state of the app allows execution of the command
-		this.addCommand({
-			id: 'open-modal-complex',
-			name: 'Open modal (complex)',
-			checkCallback: (checking: boolean) => {
-				// Conditions to check
-				const markdownView =
-					this.app.workspace.getActiveViewOfType(MarkdownView);
-				if (markdownView) {
-					// If checking is true, we're simply "checking" if the command can be run.
-					// If checking is false, then we want to actually perform the operation.
-					if (!checking) {
-						new SampleModal(this.app).open();
-					}
-
-					// This command will only show up in Command Palette when the check function returns true
-					return true;
-				}
-				return false;
-			},
-		});
-
-		// This adds a settings tab so the user can configure various aspects of the plugin
-		this.addSettingTab(new SampleSettingTab(this.app, this));
-
-		// If the plugin hooks up any global DOM events (on parts of the app that doesn't belong to this plugin)
-		// Using this function will automatically remove the event listener when this plugin is disabled.
-		this.registerDomEvent(activeDocument, 'click', (_evt: MouseEvent) => {
-			new Notice('Click');
-		});
-
-		// When registering intervals, this function will automatically clear the interval when the plugin is disabled.
-		this.registerInterval(
-			window.setInterval(() => console.log('setInterval'), 5 * 60 * 1000),
+		const pluginDir = normalizePath(
+			`${this.app.vault.configDir}/plugins/${this.manifest.id}`,
 		);
+		const snapshots = new SnapshotStore(this.app, pluginDir);
+		this.syncEngine = new SyncEngine(this.app, this.sidecar, snapshots, {
+			onShareReceived: (path) => {
+				new Notice(`A note was shared with you: ${path}`);
+			},
+		});
+
+		await this.resolveIdentity();
+		await this.syncEngine.initialize();
+
+		this.registerEvent(
+			this.app.vault.on('modify', (file) => {
+				this.syncEngine?.handleVaultModify(file);
+			}),
+		);
+		this.registerEvent(
+			this.app.vault.on('rename', (file, oldPath) => {
+				void this.syncEngine?.handleVaultRename(file, oldPath).catch((error) => {
+					console.error('[note-share-ptp] handling rename failed', error);
+				});
+			}),
+		);
+		this.registerEvent(
+			this.app.vault.on('delete', (file) => {
+				void this.syncEngine?.handleVaultDelete(file).catch((error) => {
+					console.error('[note-share-ptp] handling delete failed', error);
+				});
+			}),
+		);
+
+		this.addCommand({
+			id: 'pair-device',
+			name: 'Pair a device',
+			callback: () => {
+				new PairingModal(
+					this.app,
+					this.sidecar,
+					this.localUserId,
+					() => this.settings.deviceName,
+					() => this.syncEngine?.refreshRooms(),
+				).open();
+			},
+		});
+
+		this.addCommand({
+			id: 'show-paired-devices',
+			name: 'Show paired devices',
+			callback: () => {
+				new PairedDevicesModal(this.app, this.sidecar).open();
+			},
+		});
+
+		this.addCommand({
+			id: 'share-active-note',
+			name: 'Share active note with paired devices',
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file) {
+					return false;
+				}
+				if (!checking) {
+					this.openShareModal(file);
+				}
+				return true;
+			},
+		});
+
+		this.addSettingTab(new NoteShareSettingTab(this.app, this));
 	}
 
-	/**
-	 * Called when the plugin is disabled. Anything registered with the
-	 * `register*` helpers is cleaned up automatically.
-	 */
-	onunload() {}
+	onunload(): void {
+		const engine = this.syncEngine;
+		this.syncEngine = null;
+		if (engine) {
+			void engine.shutdown().catch((error) => {
+				console.error('[note-share-ptp] shutdown failed', error);
+			});
+		}
+	}
 
-	/**
-	 * Loads the saved settings, filling in a default for every value that
-	 * has not been saved yet.
-	 */
-	async loadSettings() {
+	async setDeviceDisplayName(name: string): Promise<void> {
+		const next = name.trim() || DEFAULT_SETTINGS.deviceName;
+		this.settings.deviceName = next;
+		this.sidecar.updateDisplayName(next);
+		await this.saveSettings();
+	}
+
+	private openShareModal(file: TFile): void {
+		new ShareNoteModal({
+			app: this.app,
+			sidecar: this.sidecar,
+			notePath: file.path,
+			noteName: file.basename,
+			onShare: async (peerUserIds) => {
+				const engine = this.syncEngine;
+				if (!engine) {
+					throw new Error('Sync engine is not running');
+				}
+				await engine.shareNote(file.path, peerUserIds);
+				const share = this.sidecar.getShareByPath(file.path);
+				const count = share?.peers.length ?? 0;
+				new Notice(
+					`Sharing "${file.basename}" with ${count} paired device${count === 1 ? '' : 's'}.`,
+				);
+			},
+		}).open();
+	}
+
+	private async resolveIdentity(): Promise<void> {
+		try {
+			const userId = await resolveLocalUserId();
+			this.localUserId = userId;
+			const existing = this.sidecar.data.identity;
+			if (
+				!existing ||
+				existing.userId !== userId ||
+				existing.displayName !== this.settings.deviceName
+			) {
+				await this.sidecar.setIdentity({
+					userId,
+					displayName: this.settings.deviceName,
+				});
+			}
+		} catch (error) {
+			console.error('[note-share-ptp] resolving device identity failed', error);
+			this.localUserId = this.sidecar.data.identity?.userId ?? null;
+			new Notice('Note share: could not resolve the local device identity.');
+		}
+	}
+
+	private async loadSettings(): Promise<void> {
+		const raw = (await this.loadData()) as PersistedPluginData | null;
 		this.settings = Object.assign(
 			{},
 			DEFAULT_SETTINGS,
-			(await this.loadData()) as Partial<MyPluginSettings>,
+			raw?.settings ?? {},
 		);
+		this.sidecar = new SidecarStore(async (index) => {
+			await this.saveData({ settings: this.settings, sidecar: index });
+		}, raw?.sidecar);
 	}
 
-	/** Saves the current settings to the plugin's `data.json`. */
-	async saveSettings() {
-		await this.saveData(this.settings);
-	}
-}
-
-/** A modal that shows a short message, opened by the sample commands. */
-class SampleModal extends Modal {
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.setText('Woah!');
-	}
-
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
+	private async saveSettings(): Promise<void> {
+		await this.saveData({
+			settings: this.settings,
+			sidecar: this.sidecar.data,
+		});
 	}
 }
