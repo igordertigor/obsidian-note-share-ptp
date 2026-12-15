@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Shared type definitions for the note-share-ptp plugin. */
 
 /** Identity metadata stored in the sidecar for the local device. */

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Cryptographically random id helpers. */
 
 const BASE62_ALPHABET =

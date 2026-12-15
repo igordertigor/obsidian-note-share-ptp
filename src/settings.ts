@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { App, PluginSettingTab, Setting, type ButtonComponent } from 'obsidian';
 import type { TurnConfigValidationErrors } from './connectivity/turn-config';
 import { parseTurnConfigInput } from './connectivity/turn-config';

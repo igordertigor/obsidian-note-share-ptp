@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { normalizePath, type App } from 'obsidian';
 import { SNAPSHOT_DEBOUNCE_MS } from '../constants';
 

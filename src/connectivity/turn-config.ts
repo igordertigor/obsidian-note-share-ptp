@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Structural shape of Trystero's `TurnServerConfig` entry (its public package
  * does not re-export the type).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { joinRoom } from 'trystero';
 import * as Y from 'yjs';
 import { APP_ID, SHARE_CONTROL_NAMESPACE } from '../constants';
