@@ -118,7 +118,7 @@
 
 ## 9. Manual verification against reference use case
 
-- [ ] 9.1 Walk through the household-shopping-list scenario end to end
+- [x] 9.1 Walk through the household-shopping-list scenario end to end
       on two separate devices/vaults: pair, share one note, edit on both
       sides (including while briefly offline), and confirm convergence
       and no content/frontmatter marker ever appears in the note itself.
