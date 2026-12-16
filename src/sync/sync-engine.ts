@@ -9,14 +9,21 @@ import {
 import type { TurnConfigRecord } from '../connectivity/turn-config';
 import type { SidecarStore } from '../sidecar/sidecar-store';
 import type { SnapshotStore } from '../sidecar/snapshot-store';
-import type { SharedNoteRecord } from '../types';
+import type { PendingShareRecord, SharedNoteRecord } from '../types';
+import { normalizeNotePath } from '../utils/note-path';
 import { generateShareId } from '../utils/random';
+import { checkDestinationPath, type DestinationValidation } from './destination';
 import { RoomManager } from './room-manager';
 import type { RemoteOrigin } from './room-session';
 
 export interface SyncEngineOptions {
-	onShareReceived?: (path: string, peerUserId: string) => void;
+	onPendingShareCreated?: (record: PendingShareRecord) => void;
 	getTurnConfig?: () => TurnConfigRecord | null;
+}
+
+export interface AcceptPendingShareOptions {
+	/** Must be true to replace an unrelated existing file at the destination. */
+	overwrite?: boolean;
 }
 
 interface NoteRuntime {
@@ -36,6 +43,7 @@ interface NoteRuntime {
 export class SyncEngine {
 	private readonly runtimes = new Map<string, NoteRuntime>();
 	private readonly modifyTimers = new Map<string, number>();
+	private readonly pendingUpdateListeners = new Set<(shareId: string) => void>();
 	private readonly rooms: RoomManager;
 	private disposed = false;
 
@@ -79,18 +87,35 @@ export class SyncEngine {
 		}
 	}
 
-	/** Restores persisted shared notes and joins needed paired-device rooms. */
+	/**
+	 * Restores persisted shared notes (active and pending) and joins needed
+	 * paired-device rooms.
+	 */
 	async initialize(): Promise<void> {
 		for (const share of this.sidecar.listShares()) {
 			if (!this.runtimes.has(share.shareId)) {
 				await this.loadRuntime(share);
 			}
 		}
+		for (const pending of this.sidecar.listPendingShares()) {
+			if (!this.runtimes.has(pending.shareId)) {
+				await this.loadPendingRuntime(pending);
+			}
+		}
 		this.rooms.reconcile();
 	}
 
 	/** Starts sharing a note, or adds peers to an already-shared note. */
-	async shareNote(path: string, requestedPeerUserIds: string[]): Promise<void> {
+	async shareNote(
+		rawPath: string,
+		requestedPeerUserIds: string[],
+	): Promise<void> {
+		const path = normalizeNotePath(rawPath);
+		if (!path) {
+			throw new Error(
+				'Only Markdown (.md) notes outside hidden folders can be shared',
+			);
+		}
 		const peers = Array.from(new Set(requestedPeerUserIds)).filter((userId) =>
 			Boolean(this.sidecar.getPairedDevice(userId)),
 		);
@@ -235,6 +260,7 @@ export class SyncEngine {
 			window.clearTimeout(timer);
 		}
 		this.modifyTimers.clear();
+		this.pendingUpdateListeners.clear();
 		try {
 			await this.snapshots.flushAll();
 		} catch (error) {
@@ -246,6 +272,12 @@ export class SyncEngine {
 		await this.rooms.shutdown();
 	}
 
+	/**
+	 * Handles a share descriptor: an unknown shareId becomes a durable pending
+	 * record with a buffered runtime; nothing is written to the vault until the
+	 * user accepts it. Re-announcements are no-ops (except adding a peer to an
+	 * already-active share, as before).
+	 */
 	private async acceptIncomingShare(
 		shareId: string,
 		rawPath: string,
@@ -254,12 +286,8 @@ export class SyncEngine {
 		if (this.disposed || !/^[0-9A-Za-z]{16}$/.test(shareId)) {
 			return;
 		}
-		const path = normalizePath(rawPath);
-		if (
-			!path ||
-			path.startsWith('/') ||
-			path.split('/').includes('..')
-		) {
+		const path = normalizeNotePath(rawPath);
+		if (!path) {
 			return;
 		}
 		const existing = this.sidecar.getShare(shareId);
@@ -269,6 +297,17 @@ export class SyncEngine {
 			}
 			if (!existing.peers.includes(peerUserId)) {
 				await this.sidecar.addPeerToShare(shareId, peerUserId);
+				this.rooms.reconcile();
+			}
+			return;
+		}
+		const pending = this.sidecar.getPendingShare(shareId);
+		if (pending) {
+			if (pending.senderUserId !== peerUserId) {
+				return;
+			}
+			if (!this.runtimes.has(shareId)) {
+				await this.loadPendingRuntime(pending);
 				this.rooms.reconcile();
 			}
 			return;
@@ -293,19 +332,126 @@ export class SyncEngine {
 			ytext.toJSON(),
 		);
 		this.runtimes.set(shareId, runtime);
+		const record: PendingShareRecord = {
+			shareId,
+			suggestedPath: path,
+			senderUserId: peerUserId,
+			createdAt: Date.now(),
+		};
 		try {
-			await this.sidecar.addShare({
-				shareId,
-				path,
-				peers: [peerUserId],
-				createdAt: Date.now(),
-			});
+			await this.sidecar.addPendingShare(record);
 		} catch (error) {
 			this.disposeRuntime(runtime);
 			throw error;
 		}
 		this.rooms.reconcile();
-		this.options.onShareReceived?.(path, peerUserId);
+		this.options.onPendingShareCreated?.(record);
+	}
+
+	/** Restores a pending share's buffered Yjs runtime from its snapshot. */
+	private async loadPendingRuntime(
+		pending: PendingShareRecord,
+	): Promise<void> {
+		const doc = new Y.Doc();
+		const ytext = doc.getText('body');
+		const snapshot = await this.snapshots.read(pending.shareId);
+		if (snapshot) {
+			try {
+				Y.applyUpdate(doc, snapshot, 'snapshot');
+			} catch (error) {
+				console.error(
+					`[note-share-ptp] ignoring corrupt snapshot for pending ${pending.shareId}`,
+					error,
+				);
+			}
+		}
+		const runtime = this.createRuntime(
+			pending.shareId,
+			doc,
+			ytext,
+			ytext.toJSON(),
+		);
+		this.runtimes.set(pending.shareId, runtime);
+	}
+
+	/** Current merged content of a pending share, for preview rendering. */
+	getPendingPreview(shareId: string): string {
+		return this.runtimes.get(shareId)?.ytext.toJSON() ?? '';
+	}
+
+	/** Subscribes to content changes on pending shares; returns an unsubscribe. */
+	onPendingShareUpdate(listener: (shareId: string) => void): () => void {
+		this.pendingUpdateListeners.add(listener);
+		return () => {
+			this.pendingUpdateListeners.delete(listener);
+		};
+	}
+
+	/** Validates a chosen destination path for a pending share acceptance. */
+	validateDestination(rawPath: string): DestinationValidation {
+		return checkDestinationPath(rawPath, {
+			getShareByPath: (path) => this.sidecar.getShareByPath(path),
+			getAbstractFileByPath: (path) =>
+				this.app.vault.getAbstractFileByPath(path),
+		});
+	}
+
+	/**
+	 * Promotes a pending share to an active share: writes the buffered content
+	 * to the chosen destination, creates the active record, and removes the
+	 * pending record. The already-running Y.Doc continues syncing.
+	 */
+	async acceptPendingShare(
+		shareId: string,
+		rawDestination: string,
+		options: AcceptPendingShareOptions = {},
+	): Promise<SharedNoteRecord> {
+		const pending = this.sidecar.getPendingShare(shareId);
+		if (!pending) {
+			throw new Error(`Pending share ${shareId} not found`);
+		}
+		const check = this.validateDestination(rawDestination);
+		if (check.kind === 'invalid' || check.kind === 'active-share') {
+			throw new Error(check.message);
+		}
+		if (check.kind === 'existing-file' && !options.overwrite) {
+			throw new Error(
+				`A note already exists at "${check.path}". Explicit overwrite confirmation is required.`,
+			);
+		}
+		if (!this.runtimes.has(shareId)) {
+			await this.loadPendingRuntime(pending);
+		}
+		const runtime = this.runtimes.get(shareId);
+		if (!runtime) {
+			throw new Error(`Pending share ${shareId} has no runtime`);
+		}
+		const destination = check.path;
+		const content = runtime.ytext.toJSON();
+		const existing = this.app.vault.getAbstractFileByPath(destination);
+		if (existing && !(existing instanceof TFile)) {
+			throw new Error(`Destination is not a note file: ${destination}`);
+		}
+		runtime.lastObservedText = content;
+		runtime.guard = {
+			content,
+			expiresAt: Date.now() + WRITE_BACK_GUARD_TTL_MS,
+		};
+		if (existing instanceof TFile) {
+			await this.app.vault.modify(existing, content);
+		} else {
+			await this.app.vault.create(destination, content);
+		}
+		const record: SharedNoteRecord = {
+			shareId,
+			path: destination,
+			peers: [pending.senderUserId],
+			createdAt: pending.createdAt,
+		};
+		await this.sidecar.addShare(record);
+		await this.sidecar.removePendingShare(shareId);
+		this.rooms.reconcile();
+		return record;
 	}
 
 	private async loadRuntime(share: SharedNoteRecord): Promise<void> {
@@ -446,7 +592,8 @@ export class SyncEngine {
 	): Promise<void> {
 		const runtime = this.runtimes.get(shareId);
 		const share = this.sidecar.getShare(shareId);
-		if (!runtime || !share || this.disposed) {
+		const pending = this.sidecar.getPendingShare(shareId);
+		if (!runtime || (!share && !pending) || this.disposed) {
 			return;
 		}
 		if (!this.isTrustedForShare(shareId, peerUserId)) {
@@ -472,6 +619,14 @@ export class SyncEngine {
 		} catch (error) {
 			console.error('[note-share-ptp] snapshot flush failed', error);
 		}
+		if (pending) {
+			if (afterText !== beforeText) {
+				for (const listener of this.pendingUpdateListeners) {
+					listener(shareId);
+				}
+			}
+			return;
+		}
 		if (afterText !== beforeText) {
 			await this.writeBack(runtime, afterText);
 		}
@@ -485,7 +640,11 @@ export class SyncEngine {
 		if (!share) {
 			return;
 		}
-		const existing = this.app.vault.getAbstractFileByPath(share.path);
+		const sharePath = normalizeNotePath(share.path);
+		if (!sharePath) {
+			return;
+		}
+		const existing = this.app.vault.getAbstractFileByPath(sharePath);
 		runtime.lastObservedText = content;
 		runtime.guard = {
 			content,
@@ -495,7 +654,7 @@ export class SyncEngine {
 			if (existing instanceof TFile) {
 				await this.app.vault.modify(existing, content);
 			} else if (!existing) {
-				await this.app.vault.create(share.path, content);
+				await this.app.vault.create(sharePath, content);
 			}
 		} catch (error) {
 			console.error('[note-share-ptp] writing remote edit failed', error);
@@ -503,12 +662,16 @@ export class SyncEngine {
 	}
 
 	private isTrustedForShare(shareId: string, userId: string): boolean {
-		const share = this.sidecar.getShare(shareId);
-		if (!share || !share.peers.includes(userId)) {
+		const paired = this.sidecar.getPairedDevice(userId);
+		if (!paired || paired.userId !== userId) {
 			return false;
 		}
-		const paired = this.sidecar.getPairedDevice(userId);
-		return Boolean(paired && paired.userId === userId);
+		const share = this.sidecar.getShare(shareId);
+		if (share) {
+			return share.peers.includes(userId);
+		}
+		const pending = this.sidecar.getPendingShare(shareId);
+		return Boolean(pending && pending.senderUserId === userId);
 	}
 
 	private allocateShareId(): string {

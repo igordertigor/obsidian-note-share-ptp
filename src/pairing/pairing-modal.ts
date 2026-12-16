@@ -177,6 +177,9 @@ export class PairingModal extends Modal {
 		contentEl.createEl('p', {
 			text: 'You can change the local display nickname at any time; it does not affect the pinned identity or existing shares.',
 		});
+		contentEl.createEl('p', {
+			text: 'When this device shares a note with you later, it will be announced and held pending until you review it with the "show pending shares" command.',
+		});
 		const label = contentEl.createEl('label', { text: 'Nickname' });
 		label.addClass('note-share-ptp-field-label');
 		const input = contentEl.createEl('input', {

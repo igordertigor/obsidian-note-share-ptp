@@ -470,6 +470,7 @@ test('sync rooms use turnConfig, restart with updated config, and identity probe
 	};
 	const sidecar = {
 		listShares: () => [],
+		listPendingShares: () => [],
 		listPairedDevices: () => [device],
 		getPairedDevice: (userId: string) =>
 			userId === device.userId ? device : undefined,

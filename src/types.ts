@@ -35,12 +35,25 @@ export interface SharedNoteRecord {
 	createdAt: number;
 }
 
+/** A newly announced incoming share awaiting explicit user review. */
+export interface PendingShareRecord {
+	/** 16-character base62, unguessable share id. */
+	shareId: string;
+	/** Vault path suggested by the sender (not yet written). */
+	suggestedPath: string;
+	/** Pinned paired device that announced and sends this share. */
+	senderUserId: string;
+	/** Creation timestamp (ms since epoch). */
+	createdAt: number;
+}
+
 /** The JSON sidecar index persisted via the plugin's data file. */
 export interface SidecarIndex {
 	version: 1;
 	identity: DeviceIdentityRecord | null;
 	pairedDevices: Record<string, PairedDeviceRecord>;
 	shares: Record<string, SharedNoteRecord>;
+	pendingShares: Record<string, PendingShareRecord>;
 }
 
 /** Kind of message carried in a {@link SyncEnvelope}. */
