@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import type { SyncEnvelope, SyncEnvelopeType } from '../types';
 
 const TYPE_BYTE: Record<SyncEnvelopeType, number> = {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { simpleDiffString } from 'lib0/diff';
 import { TFile, normalizePath, type App, type TAbstractFile } from 'obsidian';
 import * as Y from 'yjs';

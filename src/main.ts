@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { Notice, Plugin, normalizePath, type TFile } from 'obsidian';
 import {
 	parseTurnConfigInput,

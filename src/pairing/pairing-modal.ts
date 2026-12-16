@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { App, Modal, Notice } from 'obsidian';
 import type { TurnConfigRecord } from '../connectivity/turn-config';
 import type { SidecarStore } from '../sidecar/sidecar-store';

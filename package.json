@@ -1,9 +1,10 @@
 {
-	"name": "obsidian-sample-plugin",
+	"name": "note-share-ptp",
 	"version": "1.0.0",
-	"description": "This is a sample plugin for Obsidian (https://obsidian.md)",
+	"description": "Peer-to-peer sharing of individual notes",
 	"main": "main.js",
 	"type": "module",
+	"private": true,
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
@@ -11,8 +12,15 @@
 		"lint": "eslint .",
 		"test": "node scripts/run-tests.mjs"
 	},
-	"keywords": [],
-	"license": "0BSD",
+	"keywords": [
+		"obsidian",
+		"p2p",
+		"sync",
+		"yjs",
+		"notes"
+	],
+	"author": "Ingo Fruend (https://www.ingofruend.net)",
+	"license": "GPL-3.0-or-later",
 	"devDependencies": {
 		"@eslint/js": "^9.39.4",
 		"@types/node": "^22.15.17",
