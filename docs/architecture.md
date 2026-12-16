@@ -120,7 +120,14 @@ Three tiers of state, deliberately kept separate:
 1. VISIBLE TEXT        the markdown file itself — unchanged, as always
 2. CRDT ENGINE STATE    the Y.Doc's binary state — sidecar only
 3. RELATIONSHIP STATE   peer list, direction flags, participants map — sidecar only
+4. PENDING STATE        announced share + buffered CRDT/snapshot, no file yet — sidecar
 ```
+
+Tier 4 exists for incoming shares that have been announced (relationship and
+buffered CRDT state may already be present) but not yet accepted by the local
+user. Nothing is written to visible text until an explicit acceptance promotes
+the pending record into an active share; ignoring a pending share leaves it
+in place indefinitely and sends no decision to the sender.
 
 **No marker is written into the note's frontmatter.** The sidecar
 maintains its own `path <-> shareId` table, kept current via Obsidian's
@@ -282,3 +289,8 @@ this plan — the sharer removes the peer manually when the time's up.
 - What happens to a note's sidecar entry and `participants` map if the
   underlying file is deleted outright (not formally left)? Not yet
   designed.
+- Pending shares can be accepted or ignored, but explicit decline is
+  deferred to the future participants/leave work: for now silence is
+  intentionally indistinguishable from "not reviewed yet" because there is
+  no durable, announced decline signal yet. This is a named temporary trade,
+  to be resolved when the Leave mechanism lands.

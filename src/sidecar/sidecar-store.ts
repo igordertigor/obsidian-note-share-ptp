@@ -2,6 +2,7 @@
 import type {
 	DeviceIdentityRecord,
 	PairedDeviceRecord,
+	PendingShareRecord,
 	SharedNoteRecord,
 	SidecarIndex,
 } from '../types';
@@ -13,6 +14,7 @@ const EMPTY_INDEX: SidecarIndex = {
 	identity: null,
 	pairedDevices: {},
 	shares: {},
+	pendingShares: {},
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -77,6 +79,31 @@ function sanitizeShares(raw: unknown): Record<string, SharedNoteRecord> {
 	return out;
 }
 
+function sanitizePendingShares(
+	raw: unknown,
+): Record<string, PendingShareRecord> {
+	const out: Record<string, PendingShareRecord> = {};
+	if (!isRecord(raw)) {
+		return out;
+	}
+	for (const [key, value] of Object.entries(raw)) {
+		if (!isRecord(value)) {
+			continue;
+		}
+		const { shareId, suggestedPath, senderUserId, createdAt } = value;
+		if (
+			typeof shareId !== 'string' ||
+			typeof suggestedPath !== 'string' ||
+			typeof senderUserId !== 'string' ||
+			typeof createdAt !== 'number'
+		) {
+			continue;
+		}
+		out[key] = { shareId, suggestedPath, senderUserId, createdAt };
+	}
+	return out;
+}
+
 function sanitizeIdentity(raw: unknown): DeviceIdentityRecord | null {
 	if (!isRecord(raw)) {
 		return null;
@@ -95,6 +122,7 @@ export function normalizeSidecarIndex(raw: unknown): SidecarIndex {
 			...EMPTY_INDEX,
 			pairedDevices: {},
 			shares: {},
+			pendingShares: {},
 		};
 	}
 	return {
@@ -102,6 +130,7 @@ export function normalizeSidecarIndex(raw: unknown): SidecarIndex {
 		identity: sanitizeIdentity(raw.identity),
 		pairedDevices: sanitizePairedDevices(raw.pairedDevices),
 		shares: sanitizeShares(raw.shares),
+		pendingShares: sanitizePendingShares(raw.pendingShares),
 	};
 }
 
@@ -221,6 +250,35 @@ export class SidecarStore {
 		delete this.index.shares[share.shareId];
 		await this.save();
 		return share;
+	}
+
+	listPendingShares(): PendingShareRecord[] {
+		return Object.values(this.index.pendingShares);
+	}
+
+	getPendingShare(shareId: string): PendingShareRecord | undefined {
+		return this.index.pendingShares[shareId];
+	}
+
+	async addPendingShare(record: PendingShareRecord): Promise<void> {
+		if (this.index.pendingShares[record.shareId]) {
+			throw new Error(`Pending share ${record.shareId} already exists`);
+		}
+		if (this.index.shares[record.shareId]) {
+			throw new Error(`Share ${record.shareId} already exists`);
+		}
+		this.index.pendingShares[record.shareId] = record;
+		await this.save();
+	}
+
+	async removePendingShare(shareId: string): Promise<PendingShareRecord | null> {
+		const pending = this.index.pendingShares[shareId];
+		if (!pending) {
+			return null;
+		}
+		delete this.index.pendingShares[shareId];
+		await this.save();
+		return pending;
 	}
 
 	/** Devices that need a room joined because at least one share uses them. */

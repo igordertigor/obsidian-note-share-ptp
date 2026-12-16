@@ -36,7 +36,10 @@ export class RoomManager {
 
 	constructor(private readonly deps: RoomManagerDeps) {}
 
-	/** Brings joined rooms/actions in line with the sidecar's current shares. */
+	/**
+	 * Brings joined rooms/actions in line with the sidecar's current shares,
+	 * including pending shares that still receive sync traffic.
+	 */
 	reconcile(): void {
 		const shares = this.deps.sidecar.listShares();
 		const sharesByDevice = new Map<string, string[]>();
@@ -51,6 +54,12 @@ export class RoomManager {
 				if (list) {
 					list.push(share.shareId);
 				}
+			}
+		}
+		for (const pending of this.deps.sidecar.listPendingShares()) {
+			const list = sharesByDevice.get(pending.senderUserId);
+			if (list) {
+				list.push(pending.shareId);
 			}
 		}
 

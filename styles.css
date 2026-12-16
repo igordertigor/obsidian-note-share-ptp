@@ -92,3 +92,51 @@
 .note-share-ptp-turn-test-result.is-error {
 	color: var(--text-error);
 }
+
+.note-share-ptp-pending-row {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: 0.75rem;
+	margin: 0.75rem 0;
+}
+
+.note-share-ptp-pending-row.is-focused {
+	border-color: var(--interactive-accent);
+}
+
+.note-share-ptp-pending-sender {
+	font-weight: 600;
+}
+
+.note-share-ptp-pending-validation {
+	min-height: 1.2em;
+	margin: 0.25rem 0;
+	font-size: 0.9em;
+}
+
+.note-share-ptp-pending-validation.is-warning {
+	color: var(--text-warning);
+}
+
+.note-share-ptp-pending-validation.is-error {
+	color: var(--text-error);
+}
+
+.note-share-ptp-pending-preview {
+	max-height: 14rem;
+	overflow: auto;
+	white-space: pre-wrap;
+	background: var(--background-secondary);
+	padding: 0.5rem;
+	border-radius: var(--radius-s);
+	font-family: var(--font-monospace);
+	font-size: 0.85em;
+}
+
+.note-share-ptp-pending-confirm p {
+	color: var(--text-warning);
+}
+
+.note-share-ptp-clickable-notice {
+	cursor: pointer;
+}

@@ -17,6 +17,7 @@ import {
 } from './settings';
 import { SidecarStore } from './sidecar/sidecar-store';
 import { SnapshotStore } from './sidecar/snapshot-store';
+import { PendingSharesModal } from './sync/pending-shares-modal';
 import { ShareNoteModal } from './sync/share-note-modal';
 import { SyncEngine } from './sync/sync-engine';
 
@@ -45,8 +46,22 @@ export default class NoteSharePlugin extends Plugin {
 		);
 		const snapshots = new SnapshotStore(this.app, pluginDir);
 		this.syncEngine = new SyncEngine(this.app, this.sidecar, snapshots, {
-			onShareReceived: (path) => {
-				new Notice(`A note was shared with you: ${path}`);
+			onPendingShareCreated: (record) => {
+				const sender =
+					this.sidecar.getPairedDevice(record.senderUserId)?.nickname ??
+					record.senderUserId;
+				const notice = new Notice(
+					`${sender} shared a note with you: "${record.suggestedPath}". Use the "Show pending shares" command to review it.`,
+				);
+				notice.messageEl?.addClass('note-share-ptp-clickable-notice');
+				notice.messageEl?.addEventListener('click', () => {
+					const pending = this.sidecar.listPendingShares();
+					const focusShareId =
+						pending.length === 1
+							? pending[0]?.shareId
+							: record.shareId;
+					this.openPendingSharesModal(focusShareId);
+				});
 			},
 			getTurnConfig: () => this.turnConfig,
 		});
@@ -94,6 +109,14 @@ export default class NoteSharePlugin extends Plugin {
 			name: 'Show paired devices',
 			callback: () => {
 				new PairedDevicesModal(this.app, this.sidecar).open();
+			},
+		});
+
+		this.addCommand({
+			id: 'show-pending-shares',
+			name: 'Show pending shares',
+			callback: () => {
+				this.openPendingSharesModal();
 			},
 		});
 
@@ -178,6 +201,19 @@ export default class NoteSharePlugin extends Plugin {
 		this.settings.deviceName = next;
 		this.sidecar.updateDisplayName(next);
 		await this.saveSettings();
+	}
+
+	private openPendingSharesModal(focusShareId?: string): void {
+		const engine = this.syncEngine;
+		if (!engine) {
+			return;
+		}
+		new PendingSharesModal(
+			this.app,
+			this.sidecar,
+			engine,
+			focusShareId,
+		).open();
 	}
 
 	private openShareModal(file: TFile): void {
