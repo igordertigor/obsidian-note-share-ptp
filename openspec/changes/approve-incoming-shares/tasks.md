@@ -78,13 +78,13 @@
 
 ## 8. Verification
 
-- [ ] 8.1 Manual pass: fresh pairing → share from the other side →
+- [x] 8.1 Manual pass: fresh pairing → share from the other side →
       confirm only a Notice + pending entry appear, no file is written
       until Accept
-- [ ] 8.2 Manual pass: accept with a colliding destination requires the
+- [x] 8.2 Manual pass: accept with a colliding destination requires the
       explicit overwrite confirmation and correctly replaces the file
-- [ ] 8.3 Manual pass: reconnect the sender (e.g. restart its plugin)
+- [x] 8.3 Manual pass: reconnect the sender (e.g. restart its plugin)
       while a share is still pending and confirm no duplicate entry or
       repeat notice appears
-- [ ] 8.4 Manual pass: reload the plugin while a share is pending and
+- [x] 8.4 Manual pass: reload the plugin while a share is pending and
       confirm the pending entry and its preview content survive

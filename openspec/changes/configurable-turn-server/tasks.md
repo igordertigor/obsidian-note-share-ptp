@@ -62,7 +62,7 @@
       `data.json`, sidecar/snapshots, notices, or console output.
 - [x] 4.3 Run `npm run build` and `npm run lint` (ignoring untracked packaging
       artifacts or adding them to `.gitignore`).
-- [ ] 4.4 Manually verify against a TURN server: save valid TURN settings,
+- [x] 4.4 Manually verify against a TURN server: save valid TURN settings,
       confirm active paired-device rooms reconnect, phone-on-cellular sync
       succeeds via relay, clearing returns to direct-only behavior, and
       invalid/partial credentials show errors without changing active config.
