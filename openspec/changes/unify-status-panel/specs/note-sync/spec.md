@@ -13,8 +13,8 @@ section of the combined status view, display-only.
 
 #### Scenario: Opening a shared note from the list
 - **WHEN** a user clicks a note's name in the Shared notes section
-- **THEN** the system opens that note in the workspace without closing
-  the status view
+- **THEN** the system opens that note in the workspace and closes the
+  status view
 
 #### Scenario: No active shares
 - **WHEN** a user opens the combined status view with no active shares
