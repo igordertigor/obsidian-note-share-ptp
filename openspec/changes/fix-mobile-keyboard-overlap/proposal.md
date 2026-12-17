@@ -17,8 +17,9 @@ during a live phone call or in person) are most error-prone to mistype.
   behavior can actually lift it above the keyboard; the extra space
   disappears again once nothing inside the modal is focused.
 - Apply this to every current modal that can be typed into on mobile:
-  `PairingModal` (join-by-code field, post-pairing nickname field) and
-  `PairedDevicesModal` (per-device nickname field).
+  `PairingModal` (join-by-code field, post-pairing nickname field),
+  `PairedDevicesModal` (per-device nickname field), and `PendingSharesModal`
+  (destination-path field).
 - Introduce one small shared helper (not copy-pasted per modal) so any
   future modal with a text input gets the same behavior automatically by
   construction, rather than needing this fix re-applied by hand.
@@ -39,8 +40,9 @@ modals adopt the shared helper); no pairing behavior or requirement changes.
 ## Impact
 
 - **Affected files**: `src/pairing/pairing-modal.ts`,
-  `src/pairing/paired-devices-modal.ts`, `styles.css`; a new small shared
-  helper module (e.g. `src/utils/mobile-modal.ts`).
+  `src/pairing/paired-devices-modal.ts`, `src/sync/pending-shares-modal.ts`,
+  `styles.css`; a new small shared helper module
+  (`src/utils/mobile-modal.ts`).
 - **Not affected now**: `src/sync/share-note-modal.ts` has no free-text
   input today, but should adopt the same helper if one is ever added. The
   TURN settings textarea lives in the plugin's `PluginSettingTab`, a

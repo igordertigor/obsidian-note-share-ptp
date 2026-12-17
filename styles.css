@@ -1,3 +1,7 @@
+.is-mobile .note-share-ptp-modal:focus-within .modal-content {
+	padding-bottom: clamp(220px, 35vh, 360px);
+}
+
 .note-share-ptp-pairing-section {
 	margin-top: 1rem;
 }

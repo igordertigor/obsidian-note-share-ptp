@@ -124,7 +124,7 @@ export function enableMobileKeyboardSafeArea(modal: Modal): void {
 ```
 
 Call it from each modal's `onOpen()` (`PairingModal`, `PairedDevicesModal`,
-and `ShareNoteModal` for forward-compatibility). The CSS rule in Decision 1
+`PendingSharesModal`, and `ShareNoteModal` for forward-compatibility). The CSS rule in Decision 1
 targets this one class, so:
 - Adding a text input to any existing or future modal automatically gets
   the fix — nothing to remember per call site beyond the one existing
@@ -148,12 +148,11 @@ targets this one class, so:
 
 ### 3. No change to input `.focus()` calls
 
-None of this plugin's modals currently call `.focus()` programmatically on
-an input, so the `{ preventScroll: true }` precaution `obsidian-tasks` also
-needed (to avoid its own autofocus call fighting the keyboard-avoidance
-scroll) doesn't apply yet. If autofocus is added to a modal's primary input
-in a future change, that change should pass `{ preventScroll: true }` to
-avoid the same double-scroll conflict.
+`PendingSharesModal` programmatically focuses the destination-path input
+for a newly arrived share, so it passes `{ preventScroll: true }` to avoid
+having its autofocus scroll fight the keyboard-avoidance scroll. If
+autofocus is added to another modal's primary input in a future change, it
+should apply the same precaution.
 
 ## Risks / Trade-offs
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { App, Modal, Notice } from 'obsidian';
 import type { SidecarStore } from '../sidecar/sidecar-store';
+import { enableMobileKeyboardSafeArea } from '../utils/mobile-modal';
 
 /** Lists paired devices and lets the user rename local nicknames. */
 export class PairedDevicesModal extends Modal {
@@ -12,6 +13,7 @@ export class PairedDevicesModal extends Modal {
 	}
 
 	onOpen(): void {
+		enableMobileKeyboardSafeArea(this);
 		this.render();
 	}
 

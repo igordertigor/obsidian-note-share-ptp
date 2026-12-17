@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { App, Modal, Notice } from 'obsidian';
 import type { SidecarStore } from '../sidecar/sidecar-store';
+import { enableMobileKeyboardSafeArea } from '../utils/mobile-modal';
 
 export interface ShareNoteModalOptions {
 	app: App;
@@ -27,6 +28,7 @@ export class ShareNoteModal extends Modal {
 	}
 
 	onOpen(): void {
+		enableMobileKeyboardSafeArea(this);
 		this.render();
 	}
 
