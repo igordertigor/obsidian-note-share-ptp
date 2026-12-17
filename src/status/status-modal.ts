@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { App, Modal, Notice } from 'obsidian';
+import { App, Modal, Notice, TFile } from 'obsidian';
 import type { SidecarStore } from '../sidecar/sidecar-store';
-import type { PendingShareRecord } from '../types';
+import type { PendingShareRecord, SharedNoteRecord } from '../types';
 import { enableMobileKeyboardSafeArea } from '../utils/mobile-modal';
-import type { SyncEngine } from './sync-engine';
+import type { SyncEngine } from '../sync/sync-engine';
 
 /**
- * Lists pending incoming shares with sender, editable destination, live
- * validation, content preview, and explicit accept/overwrite actions.
+ * Combined on-demand note share status view: pending incoming shares,
+ * paired devices, and currently active shared notes.
  */
-export class PendingSharesModal extends Modal {
+export class NoteShareStatusModal extends Modal {
 	private unsubscribePreview: (() => void) | null = null;
 	private readonly previewEls = new Map<string, HTMLElement>();
 
@@ -17,7 +17,7 @@ export class PendingSharesModal extends Modal {
 		app: App,
 		private readonly sidecar: SidecarStore,
 		private readonly engine: SyncEngine,
-		private readonly focusShareId?: string,
+		private readonly focusPendingShareId?: string,
 	) {
 		super(app);
 	}
@@ -37,46 +37,43 @@ export class PendingSharesModal extends Modal {
 		this.contentEl.empty();
 	}
 
-	private refreshPreview(shareId: string): void {
-		const el = this.previewEls.get(shareId);
-		if (el) {
-			el.setText(this.previewText(shareId));
-		}
-	}
-
-	private previewText(shareId: string): string {
-		const content = this.engine.getPendingPreview(shareId);
-		return content.length > 0 ? content : 'No content received yet.';
-	}
-
 	private render(): void {
 		const { contentEl } = this;
 		contentEl.empty();
 		this.previewEls.clear();
-		contentEl.createEl('h2', { text: 'Pending shares' });
-		const pending = this.sidecar.listPendingShares();
-		if (pending.length === 0) {
-			contentEl.createEl('p', {
-				text: 'Nothing pending to review.',
-			});
-			return;
+		contentEl.createEl('h2', { text: 'Note share status' });
+
+		if (this.sidecar.listPendingShares().length > 0) {
+			this.renderPendingSharesSection(contentEl);
 		}
-		const ordered = [...pending].sort((a, b) => {
-			if (a.shareId === this.focusShareId) {
+		this.renderPairedDevicesSection(contentEl);
+		this.renderSharedNotesSection(contentEl);
+	}
+
+	private renderPendingSharesSection(container: HTMLElement): void {
+		const section = container.createDiv({
+			cls: 'note-share-ptp-status-section',
+		});
+		section.createEl('h3', { text: 'Pending shares' });
+		const ordered = [...this.sidecar.listPendingShares()].sort((a, b) => {
+			if (a.shareId === this.focusPendingShareId) {
 				return -1;
 			}
-			if (b.shareId === this.focusShareId) {
+			if (b.shareId === this.focusPendingShareId) {
 				return 1;
 			}
 			return a.createdAt - b.createdAt;
 		});
 		for (const record of ordered) {
-			this.renderRow(contentEl, record);
+			this.renderPendingRow(section, record);
 		}
 	}
 
-	private renderRow(container: HTMLElement, record: PendingShareRecord): void {
-		const focused = record.shareId === this.focusShareId;
+	private renderPendingRow(
+		container: HTMLElement,
+		record: PendingShareRecord,
+	): void {
+		const focused = record.shareId === this.focusPendingShareId;
 		const row = container.createDiv({
 			cls: focused
 				? 'note-share-ptp-pending-row is-focused'
@@ -209,5 +206,113 @@ export class PendingSharesModal extends Modal {
 					: 'Could not accept this share.',
 			);
 		}
+	}
+
+	private refreshPreview(shareId: string): void {
+		const el = this.previewEls.get(shareId);
+		if (el) {
+			el.setText(this.previewText(shareId));
+		}
+	}
+
+	private previewText(shareId: string): string {
+		const content = this.engine.getPendingPreview(shareId);
+		return content.length > 0 ? content : 'No content received yet.';
+	}
+
+	private renderPairedDevicesSection(container: HTMLElement): void {
+		const section = container.createDiv({
+			cls: 'note-share-ptp-status-section',
+		});
+		section.createEl('h3', { text: 'Paired devices' });
+		const devices = this.sidecar.listPairedDevices();
+		if (devices.length === 0) {
+			section.createEl('p', {
+				text: 'No paired devices yet. Use the "pair a device" command to pair one.',
+			});
+			return;
+		}
+		for (const device of devices) {
+			const row = section.createDiv({ cls: 'note-share-ptp-device-row' });
+			row.createDiv({
+				text: `Identity ${device.userId}`,
+				cls: 'note-share-ptp-device-identity',
+			});
+			const input = row.createEl('input', {
+				type: 'text',
+				value: device.nickname,
+			});
+			input.addClass('note-share-ptp-pairing-input');
+			row
+				.createEl('button', { text: 'Save nickname' })
+				.addEventListener('click', () => {
+					const nickname =
+						input.value.trim() || device.nickname || 'Paired device';
+					void this.sidecar
+						.renamePairedDevice(device.userId, nickname)
+						.then((updated) => {
+							if (updated) {
+								input.value = nickname;
+								new Notice('Nickname saved.');
+								this.render();
+							}
+						})
+						.catch((error: unknown) => {
+							console.error('[note-share-ptp] rename failed', error);
+							new Notice('Could not save nickname.');
+						});
+				});
+		}
+	}
+
+	private renderSharedNotesSection(container: HTMLElement): void {
+		const section = container.createDiv({
+			cls: 'note-share-ptp-status-section',
+		});
+		section.createEl('h3', { text: 'Shared notes' });
+		const shares = this.sidecar.listShares();
+		if (shares.length === 0) {
+			section.createEl('p', { text: 'Not sharing any notes yet.' });
+			return;
+		}
+		for (const share of shares) {
+			this.renderSharedNoteRow(section, share);
+		}
+	}
+
+	private renderSharedNoteRow(
+		container: HTMLElement,
+		share: SharedNoteRecord,
+	): void {
+		const row = container.createDiv({ cls: 'note-share-ptp-shared-note-row' });
+		const noteName = share.path.split('/').pop() ?? share.path;
+		const link = row.createEl('a', {
+			text: noteName,
+			cls: 'note-share-ptp-note-link',
+			href: '#',
+		});
+		link.addEventListener('click', (event) => {
+			event.preventDefault();
+			const file = this.app.vault.getAbstractFileByPath(share.path);
+			if (!(file instanceof TFile)) {
+				new Notice(`Could not find "${share.path}".`);
+				return;
+			}
+			this.close();
+			void this.app.workspace
+				.getLeaf(false)
+				.openFile(file)
+				.catch((error: unknown) => {
+					console.error('[note-share-ptp] opening shared note failed', error);
+					new Notice(`Could not open "${share.path}".`);
+				});
+		});
+		const peers = share.peers.map(
+			(userId) => this.sidecar.getPairedDevice(userId)?.nickname ?? userId,
+		);
+		row.createDiv({
+			text: peers.length > 0 ? `Shared with: ${peers.join(', ')}` : 'Not shared with any devices.',
+			cls: 'note-share-ptp-note-peers',
+		});
 	}
 }

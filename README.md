@@ -17,7 +17,7 @@ Each device has its own pinned keypair. You pair devices with a short code, then
 1. Open **Settings → Community plugins** and enable **Note Share ptp**.
 2. Run **Pair a device** from the command palette and exchange the code with the other person.
 3. Open the note you want to share and run **Share active note with paired devices**.
-4. Use **Show paired devices** to review paired peers.
+4. Use **Show note share status** to review paired devices, active shares, and pending incoming shares.
 
 ## TURN relay (optional)
 

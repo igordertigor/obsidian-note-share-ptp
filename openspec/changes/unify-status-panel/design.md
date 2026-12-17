@@ -116,10 +116,10 @@ module rather than being reimplemented. Trystero/Yjs-facing logic in
 `engine.onPendingShareUpdate`, `engine.getPendingPreview` exactly as
 `PendingSharesModal` did.
 
-**6. Opening a shared note does not close the modal.** Consistent with
-the Pending shares section, where a user may want to act on several rows
-in one sitting; treating "open a note" as a lightweight peek rather than
-a navigate-away action keeps that consistent across sections.
+**6. Opening a shared note closes the modal.** Clicking a note name is
+a navigate-away action, so the status view closes as the note opens
+rather than staying on top of the destination note. The status command
+remains on demand if the user wants to review or act on more rows.
 
 **7. Command id: one new id, replacing two removed ones, not a rename of
 either.** `show-paired-devices` and `show-pending-shares` are both

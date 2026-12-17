@@ -8,7 +8,6 @@ import {
 } from './connectivity/turn-config';
 import { TurnSettingsStore } from './connectivity/turn-settings-store';
 import { resolveLocalUserId } from './identity/device-identity';
-import { PairedDevicesModal } from './pairing/paired-devices-modal';
 import { PairingModal } from './pairing/pairing-modal';
 import {
 	DEFAULT_SETTINGS,
@@ -17,7 +16,7 @@ import {
 } from './settings';
 import { SidecarStore } from './sidecar/sidecar-store';
 import { SnapshotStore } from './sidecar/snapshot-store';
-import { PendingSharesModal } from './sync/pending-shares-modal';
+import { NoteShareStatusModal } from './status/status-modal';
 import { ShareNoteModal } from './sync/share-note-modal';
 import { SyncEngine } from './sync/sync-engine';
 
@@ -51,7 +50,7 @@ export default class NoteSharePlugin extends Plugin {
 					this.sidecar.getPairedDevice(record.senderUserId)?.nickname ??
 					record.senderUserId;
 				const notice = new Notice(
-					`${sender} shared a note with you: "${record.suggestedPath}". Use the "Show pending shares" command to review it.`,
+					`${sender} shared a note with you: "${record.suggestedPath}". Use the "Show note share status" command to review it.`,
 				);
 				notice.messageEl?.addClass('note-share-ptp-clickable-notice');
 				notice.messageEl?.addEventListener('click', () => {
@@ -60,7 +59,7 @@ export default class NoteSharePlugin extends Plugin {
 						pending.length === 1
 							? pending[0]?.shareId
 							: record.shareId;
-					this.openPendingSharesModal(focusShareId);
+					this.openStatusModal(focusShareId);
 				});
 			},
 			getTurnConfig: () => this.turnConfig,
@@ -105,18 +104,10 @@ export default class NoteSharePlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: 'show-paired-devices',
-			name: 'Show paired devices',
+			id: 'show-note-share-status',
+			name: 'Show note share status',
 			callback: () => {
-				new PairedDevicesModal(this.app, this.sidecar).open();
-			},
-		});
-
-		this.addCommand({
-			id: 'show-pending-shares',
-			name: 'Show pending shares',
-			callback: () => {
-				this.openPendingSharesModal();
+				this.openStatusModal();
 			},
 		});
 
@@ -203,16 +194,16 @@ export default class NoteSharePlugin extends Plugin {
 		await this.saveSettings();
 	}
 
-	private openPendingSharesModal(focusShareId?: string): void {
+	private openStatusModal(focusPendingShareId?: string): void {
 		const engine = this.syncEngine;
 		if (!engine) {
 			return;
 		}
-		new PendingSharesModal(
+		new NoteShareStatusModal(
 			this.app,
 			this.sidecar,
 			engine,
-			focusShareId,
+			focusPendingShareId,
 		).open();
 	}
 
