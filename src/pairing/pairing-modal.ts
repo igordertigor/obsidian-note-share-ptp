@@ -2,6 +2,7 @@
 import { App, Modal, Notice } from 'obsidian';
 import type { TurnConfigRecord } from '../connectivity/turn-config';
 import type { SidecarStore } from '../sidecar/sidecar-store';
+import { enableMobileKeyboardSafeArea } from '../utils/mobile-modal';
 import { PairingService, type PairingStatus } from './pairing-service';
 
 /** Modal that runs the start/join short-code pairing ceremony. */
@@ -22,6 +23,7 @@ export class PairingModal extends Modal {
 	}
 
 	onOpen(): void {
+		enableMobileKeyboardSafeArea(this);
 		this.closed = false;
 		this.renderInitial();
 	}

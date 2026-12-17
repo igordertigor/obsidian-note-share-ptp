@@ -2,6 +2,7 @@
 import { App, Modal, Notice } from 'obsidian';
 import type { SidecarStore } from '../sidecar/sidecar-store';
 import type { PendingShareRecord } from '../types';
+import { enableMobileKeyboardSafeArea } from '../utils/mobile-modal';
 import type { SyncEngine } from './sync-engine';
 
 /**
@@ -22,6 +23,7 @@ export class PendingSharesModal extends Modal {
 	}
 
 	onOpen(): void {
+		enableMobileKeyboardSafeArea(this);
 		this.unsubscribePreview = this.engine.onPendingShareUpdate((shareId) => {
 			this.refreshPreview(shareId);
 		});
@@ -101,7 +103,7 @@ export class PendingSharesModal extends Modal {
 		input.id = inputId;
 		input.addClass('note-share-ptp-pairing-input');
 		if (focused) {
-			input.focus();
+			input.focus({ preventScroll: true });
 		}
 
 		const feedback = row.createDiv({
